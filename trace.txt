@@ -1,0 +1,45 @@
+VFS server listening at ('127.0.0.1', 57554)
+
+=== LOOKUP, writes flushed on close, and TTL ===
+C1 RPC CREATE(/course/note.txt) -> 3b4bc369...
+C1 RPC LOOKUP(/course/note.txt) -> 3b4bc369...
+C1 RPC GETATTR(3b4bc369...) -> {'mtime': 1798633060348273500, 'size': 0}
+C1 CACHE miss
+C1 RPC READ(3b4bc369...) -> {'data': '', 'mtime': 1798633060348273500}
+C1 RPC WRITE(3b4bc369..., YWxwaGEtYmV0YQ==) -> {'mtime': 1798633060412519900, 'size': 10}
+C2 RPC LOOKUP(/course/note.txt) -> 3b4bc369...
+C2 RPC GETATTR(3b4bc369...) -> {'mtime': 1798633060412519900, 'size': 10}
+C2 CACHE miss
+C2 RPC READ(3b4bc369...) -> {'data': 'YWxwaGEtYmV0YQ==', 'mtime': 1798633060412519900}
+C2 CACHE TTL hit
+C2 first read: b'alpha-beta'
+C2 CACHE TTL expired; revalidate
+C2 RPC GETATTR(3b4bc369...) -> {'mtime': 1798633060412519900, 'size': 10}
+C2 CACHE mtime unchanged; reuse data
+C2 after TTL: b'alpha-beta'
+
+=== Reopen revalidates mtime after another client closes ===
+C3 RPC LOOKUP(/course/note.txt) -> 3b4bc369...
+C3 RPC GETATTR(3b4bc369...) -> {'mtime': 1798633060412519900, 'size': 10}
+C3 CACHE miss
+C3 RPC READ(3b4bc369...) -> {'data': 'YWxwaGEtYmV0YQ==', 'mtime': 1798633060412519900}
+C3 RPC WRITE(3b4bc369..., Z2FtbWEtZGVsdGE=) -> {'mtime': 1798633060803906700, 'size': 11}
+C2 RPC LOOKUP(/course/note.txt) -> 3b4bc369...
+C2 RPC GETATTR(3b4bc369...) -> {'mtime': 1798633060803906700, 'size': 11}
+C2 CACHE mtime changed; invalidate
+C2 RPC READ(3b4bc369...) -> {'data': 'Z2FtbWEtZGVsdGE=', 'mtime': 1798633060803906700}
+C2 CACHE TTL hit
+C2 after reopen: b'gamma-delta'
+
+=== DataNode failure and 2x chunk repair ===
+C1 RPC LAYOUT(3b4bc369...) -> [['D1', 'D2'], ['D2', 'D3'], ['D1', 'D3']]
+C1 RPC CRASH(D1) -> {'online': False}
+C1 RPC LAYOUT(3b4bc369...) -> [['D2'], ['D2', 'D3'], ['D3']]
+C1 RPC LOOKUP(/course/note.txt) -> 3b4bc369...
+C1 RPC GETATTR(3b4bc369...) -> {'mtime': 1798633060803906700, 'size': 11}
+C1 CACHE mtime changed; invalidate
+C1 RPC READ(3b4bc369...) -> {'data': 'Z2FtbWEtZGVsdGE=', 'mtime': 1798633060803906700}
+C1 CACHE TTL hit
+C1 read with D1 down: b'gamma-delta'
+C1 RPC REPAIR(3b4bc369...) -> [['D2', 'D3'], ['D2', 'D3'], ['D2', 'D3']]
+C1 RPC LAYOUT(3b4bc369...) -> [['D2', 'D3'], ['D2', 'D3'], ['D2', 'D3']]
